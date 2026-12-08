@@ -37,7 +37,7 @@ jobs:
         working-directory: kasbiz
         run: flutter pub get
 
-      - name: Set compile SDK 36 for app and plugins
+      - name: Update compile SDK to 36
         working-directory: kasbiz
         run: |
           python3 - <<'PY'
@@ -50,22 +50,33 @@ jobs:
           ]
 
           changed = 0
+
+          patterns = [
+              re.compile(
+                  r'(?m)^(\s*compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|\d+)'
+              ),
+              re.compile(
+                  r'(?m)^(\s*compileSdkVersion\s*=?\s*)(?:flutter\.compileSdkVersion|\d+)'
+              )
+          ]
+
           for root in roots:
               if not root.exists():
                   continue
+
               for pattern in ("*.gradle", "*.gradle.kts"):
                   for p in root.rglob(pattern):
                       content = p.read_text(errors="ignore")
-                      updated = re.sub(
-                          r'flutter\.compileSdkVersion',
-                          '36',
-                          content
-                      )
+                      updated = content
+
+                      for regex in patterns:
+                          updated = regex.sub(r'\g<1>36', updated)
+
                       if updated != content:
                           p.write_text(updated)
                           changed += 1
 
-          print(f"Updated compile SDK settings in {changed} Gradle files")
+          print(f"Updated compile SDK in {changed} Gradle files")
           PY
 
       - name: Build APK
