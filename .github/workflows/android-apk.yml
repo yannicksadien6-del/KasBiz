@@ -1,5 +1,6 @@
-name: Build KasBiz APK
-
+name: Generate Android project
+working-directory: kasbiz
+run: flutter create --platforms=android --org com.kasbiz.app .
 on:
   workflow_dispatch:
   push:
@@ -19,7 +20,6 @@ jobs:
           channel: stable
       - name: Extract source
         run: unzip KasBiz_Source_Code.zip
-      - name: Generate Android project
         working-directory: kasbiz
         run: flutter create --platforms=android --org com.kasbiz.app .
       - name: Install dependencies
