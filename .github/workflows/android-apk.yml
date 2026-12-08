@@ -1,4 +1,3 @@
-
 name: Build KasBiz APK
 
 on:
@@ -20,11 +19,14 @@ jobs:
 
       - name: Install Android SDK 36
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Extract source
         run: unzip -q KasBiz_Source_Code.zip
@@ -41,40 +43,34 @@ jobs:
         working-directory: kasbiz
         run: |
           python3 - <<'PY'
-          from pathlib import Path
+          import os
           import re
+          from pathlib import Path
+
+          pub_cache = Path(os.environ.get("PUB_CACHE") or (Path.home() / ".pub-cache"))
 
           roots = [
               Path("android"),
-              Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+              pub_cache / "hosted",
+              pub_cache / "git",
           ]
+
+          pattern = re.compile(
+              r'(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*|\(\s*|\s+))(?:flutter\.compileSdkVersion|\d+)\b'
+          )
 
           changed = 0
-
-          patterns = [
-              re.compile(
-                  r'(?m)^(\s*compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|\d+)'
-              ),
-              re.compile(
-                  r'(?m)^(\s*compileSdkVersion\s*=?\s*)(?:flutter\.compileSdkVersion|\d+)'
-              )
-          ]
-
           for root in roots:
               if not root.exists():
                   continue
-
-              for pattern in ("*.gradle", "*.gradle.kts"):
-                  for p in root.rglob(pattern):
+              for ext in ("*.gradle", "*.gradle.kts"):
+                  for p in root.rglob(ext):
                       content = p.read_text(errors="ignore")
-                      updated = content
-
-                      for regex in patterns:
-                          updated = regex.sub(r'\g<1>36', updated)
-
+                      updated = pattern.sub(r'\g<1>36', content)
                       if updated != content:
                           p.write_text(updated)
                           changed += 1
+                          print(f"Updated: {p}")
 
           print(f"Updated compile SDK in {changed} Gradle files")
           PY
